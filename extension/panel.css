@@ -234,18 +234,18 @@
 /* Page-level adaptive styles (apply to the underlying website) */
 
 html.aa-page-visual body {
-  font-size: 115%;
-  line-height: 1.6;
+  font-size: 120% !important;
+  line-height: 1.7 !important;
 }
 
 html.aa-page-visual p,
 html.aa-page-visual li {
-  line-height: 1.7;
+  line-height: 1.8 !important;
 }
 
 html.aa-page-visual img,
 html.aa-page-visual video {
-  filter: contrast(1.05) brightness(1.05);
+  filter: contrast(1.1) brightness(1.05) !important;
 }
 
 html.aa-page-high-contrast body {
@@ -263,20 +263,20 @@ html.aa-page-high-contrast video {
 }
 
 html.aa-page-cognitive body {
-  max-width: 900px;
-  margin: 0 auto;
+  max-width: 900px !important;
+  margin: 0 auto !important;
 }
 
 html.aa-page-cognitive p {
-  max-width: 65ch;
+  max-width: 65ch !important;
 }
 
 html.aa-page-cognitive aside,
 html.aa-page-cognitive nav,
 html.aa-page-cognitive [role="complementary"],
 html.aa-page-cognitive .sidebar {
-  opacity: 0.15;
-  pointer-events: none;
+  opacity: 0.15 !important;
+  pointer-events: none !important;
 }
 
 html.aa-page-motor button,
@@ -284,14 +284,14 @@ html.aa-page-motor input[type="button"],
 html.aa-page-motor input[type="submit"],
 html.aa-page-motor a[role="button"],
 html.aa-page-motor .btn {
-  min-height: 40px;
-  padding: 8px 14px;
-  font-size: 15px;
+  min-height: 44px !important;
+  padding: 10px 16px !important;
+  font-size: 16px !important;
 }
 
 html.aa-page-motor a,
 html.aa-page-motor button {
-  outline-offset: 3px;
+  outline-offset: 3px !important;
 }
 
 /* Simplified layout: reduce visual noise on the page */
@@ -311,8 +311,8 @@ html.aa-page-simplified [class*="advert"] {
 html.aa-page-simplified main,
 html.aa-page-simplified article,
 html.aa-page-simplified [role="main"] {
-  background-color: rgba(15, 23, 42, 0.96);
-  padding: 12px;
-  border-radius: 8px;
+  background-color: rgba(15, 23, 42, 0.96) !important;
+  padding: 12px !important;
+  border-radius: 8px !important;
 }
 
