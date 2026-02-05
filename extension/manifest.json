@@ -1,0 +1,17 @@
+{
+  "manifest_version": 3,
+  "name": "AI Adaptive Accessibility Assistant",
+  "version": "1.0.0",
+  "description": "AI-powered adaptive accessibility assistant with text, voice, and profile-based UI adaptation, available on any page.",
+  "permissions": ["storage"],
+  "host_permissions": ["http://localhost:8000/*"],
+  "content_scripts": [
+    {
+      "matches": ["<all_urls>"],
+      "js": ["contentScript.js"],
+      "css": ["panel.css"],
+      "run_at": "document_idle"
+    }
+  ]
+}
+

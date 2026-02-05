@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Adaptive Accessibility Demo</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="app-header" aria-label="Page header">
+      <h1>AI-Powered Adaptive Accessibility</h1>
+      <p id="page-description">
+        This demo shows an adaptive interface for users with visual, cognitive, or motor
+        impairments. Use the controls below to change accessibility modes, simplify the
+        page, and interact via voice or chat.
+      </p>
+    </header>
+
+    <main class="app-main" aria-label="Main content">
+      <!-- Accessibility Selector Component -->
+      <section
+        id="accessibility-selector"
+        class="card"
+        aria-labelledby="accessibility-selector-title"
+      >
+        <h2 id="accessibility-selector-title">Accessibility Mode</h2>
+        <p>Select how you would like the interface to adapt.</p>
+
+        <form id="profile-form">
+          <label for="impairment-type">Impairment type</label>
+          <select id="impairment-type" name="impairment-type">
+            <option value="none">None / default</option>
+            <option value="visual">Visual impairment</option>
+            <option value="cognitive">Cognitive impairment</option>
+            <option value="motor">Motor impairment</option>
+          </select>
+
+          <div class="profile-preferences">
+            <label>
+              <input type="checkbox" id="pref-voice-output" />
+              Prefer voice output
+            </label>
+            <label>
+              <input type="checkbox" id="pref-high-contrast" />
+              High contrast theme
+            </label>
+          </div>
+
+          <button type="submit" id="save-profile-btn" class="primary-btn">
+            Save profile
+          </button>
+        </form>
+      </section>
+
+      <!-- Simplified View Component -->
+      <section
+        id="simplified-view"
+        class="card"
+        aria-labelledby="simplified-view-title"
+        aria-live="polite"
+      >
+        <h2 id="simplified-view-title">Simplified View</h2>
+        <p id="simplified-view-content">
+          When you click "Simplify Page", the AI will rewrite this page's description in
+          simpler language and show it here.
+        </p>
+      </section>
+
+      <!-- Chat Interface Component -->
+      <section
+        id="chat-interface"
+        class="card"
+        aria-labelledby="chat-interface-title"
+      >
+        <h2 id="chat-interface-title">Accessibility Assistant Chat</h2>
+        <div id="chat-log" class="chat-log" aria-live="polite"></div>
+
+        <label for="chat-input" class="visually-hidden">Type your question</label>
+        <textarea
+          id="chat-input"
+          rows="3"
+          placeholder="Ask things like: What does this page do? How can I use voice controls?"
+        ></textarea>
+        <div class="chat-actions">
+          <button id="chat-send-btn" class="primary-btn">Send</button>
+        </div>
+      </section>
+
+      <!-- Voice Control Component -->
+      <section
+        id="voice-control"
+        class="card"
+        aria-labelledby="voice-control-title"
+      >
+        <h2 id="voice-control-title">Voice Control</h2>
+        <p>
+          Use your voice to say commands like
+          <strong>"Simplify the page"</strong> or
+          <strong>"Explain this page"</strong>.
+        </p>
+        <div class="voice-status" id="voice-status" aria-live="polite">
+          Voice idle.
+        </div>
+        <div class="voice-actions">
+          <button id="voice-toggle-btn" class="primary-btn">
+            Start Voice Input
+          </button>
+        </div>
+      </section>
+
+      <!-- Page Actions -->
+      <section
+        id="page-actions"
+        class="card"
+        aria-labelledby="page-actions-title"
+      >
+        <h2 id="page-actions-title">Page Actions</h2>
+        <p>
+          These buttons trigger real-time AI simplification and explanation of this page.
+        </p>
+        <div class="actions-row">
+          <button id="simplify-page-btn" class="primary-btn">
+            Simplify Page
+          </button>
+          <button id="explain-page-btn" class="secondary-btn">
+            Explain Page
+          </button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="app-footer">
+      <p>
+        Demo scenarios:
+        <strong>switch modes</strong>,
+        <strong>simplify page</strong>,
+        <strong>ask the assistant</strong>,
+        or <strong>use voice commands</strong>.
+      </p>
+    </footer>
+
+    <script src="./userProfile.js" type="module"></script>
+    <script src="./adaptive.js" type="module"></script>
+    <script src="./voice.js" type="module"></script>
+    <script src="./api.js" type="module"></script>
+    <script src="./app.js" type="module"></script>
+  </body>
+</html>
+

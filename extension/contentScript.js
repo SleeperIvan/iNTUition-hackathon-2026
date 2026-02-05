@@ -1,0 +1,519 @@
+(function () {
+  const API_BASE = "http://localhost:8000";
+  const STORAGE_KEY = "aa_profile_v1";
+
+  function getDefaultProfile() {
+    return {
+      profile_id: "extension-user-1",
+      impairment_type: "none", // "visual" | "cognitive" | "motor" | "none"
+      preferences: {
+        voice_output: false,
+        high_contrast: false,
+      },
+      history: [],
+    };
+  }
+
+  function loadProfile() {
+    return new Promise((resolve) => {
+      try {
+        if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.sync) {
+          chrome.storage.sync.get([STORAGE_KEY], (data) => {
+            const stored = data && data[STORAGE_KEY];
+            resolve(stored || getDefaultProfile());
+          });
+        } else {
+          const raw = window.localStorage.getItem(STORAGE_KEY);
+          if (!raw) return resolve(getDefaultProfile());
+          try {
+            const parsed = JSON.parse(raw);
+            resolve({
+              ...getDefaultProfile(),
+              ...parsed,
+              preferences: {
+                ...getDefaultProfile().preferences,
+                ...(parsed.preferences || {}),
+              },
+            });
+          } catch {
+            resolve(getDefaultProfile());
+          }
+        }
+      } catch {
+        resolve(getDefaultProfile());
+      }
+    });
+  }
+
+  function saveProfile(profile) {
+    try {
+      if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.sync) {
+        chrome.storage.sync.set({ [STORAGE_KEY]: profile });
+      } else {
+        window.localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
+      }
+    } catch {
+      // ignore
+    }
+  }
+
+  async function apiRequest(path, body) {
+    const res = await fetch(`${API_BASE}${path}`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) {
+      const text = await res.text();
+      throw new Error(`API error ${res.status}: ${text}`);
+    }
+    return res.json();
+  }
+
+  async function syncProfileWithBackend(profile) {
+    try {
+      const saved = await apiRequest("/api/profile", profile);
+      saveProfile(saved);
+      return saved;
+    } catch {
+      return profile;
+    }
+  }
+
+  function getPageSummary() {
+    const title = document.title || "";
+    const bodyText = document.body ? document.body.innerText || "" : "";
+    const maxLen = 5000;
+    const truncated = bodyText.length > maxLen ? bodyText.slice(0, maxLen) : bodyText;
+    return `Title: ${title}\n\nPage text:\n${truncated}`;
+  }
+
+  // Voice helpers
+  const SpeechRecognition =
+    window.SpeechRecognition || window.webkitSpeechRecognition || null;
+
+  function createVoiceController(profileRef, onTranscript, onStatusChange) {
+    const controller = {
+      recognition: null,
+      isListening: false,
+      startListening() {
+        if (!this.recognition) {
+          onStatusChange("Speech recognition is not supported in this browser.");
+          return;
+        }
+        if (this.isListening) {
+          this.recognition.stop();
+          return;
+        }
+        this.recognition.start();
+      },
+      speak(text) {
+        const profile = profileRef.current;
+        if (!("speechSynthesis" in window)) return;
+        if (!profile.preferences.voice_output && profile.impairment_type !== "visual") {
+          return;
+        }
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.rate = profile.impairment_type === "cognitive" ? 0.9 : 1.0;
+        utterance.pitch = 1.0;
+        window.speechSynthesis.cancel();
+        window.speechSynthesis.speak(utterance);
+      },
+    };
+
+    if (SpeechRecognition) {
+      const rec = new SpeechRecognition();
+      rec.lang = "en-US";
+      rec.continuous = false;
+      rec.interimResults = false;
+
+      rec.onstart = () => {
+        controller.isListening = true;
+        onStatusChange("Listening...");
+      };
+      rec.onend = () => {
+        controller.isListening = false;
+        onStatusChange("Voice idle.");
+      };
+      rec.onerror = (e) => {
+        controller.isListening = false;
+        onStatusChange(`Voice error: ${e.error}`);
+      };
+      rec.onresult = (event) => {
+        const transcript = Array.from(event.results)
+          .map((r) => r[0].transcript)
+          .join(" ");
+        onTranscript(transcript);
+      };
+
+      controller.recognition = rec;
+    }
+
+    return controller;
+  }
+
+  function applyAdaptiveClasses(rootEl, profile) {
+    // Adapt the assistant panel itself
+    rootEl.classList.remove(
+      "aa-mode-visual",
+      "aa-mode-cognitive",
+      "aa-mode-motor",
+      "aa-high-contrast"
+    );
+    switch (profile.impairment_type) {
+      case "visual":
+        rootEl.classList.add("aa-mode-visual");
+        break;
+      case "cognitive":
+        rootEl.classList.add("aa-mode-cognitive");
+        break;
+      case "motor":
+        rootEl.classList.add("aa-mode-motor");
+        break;
+      default:
+        break;
+    }
+    if (profile.preferences.high_contrast) {
+      rootEl.classList.add("aa-high-contrast");
+    }
+
+    // Adapt the underlying web page as well
+    const html = document.documentElement;
+    html.classList.remove(
+      "aa-page-visual",
+      "aa-page-cognitive",
+      "aa-page-motor",
+      "aa-page-high-contrast",
+      "aa-page-simplified"
+    );
+    switch (profile.impairment_type) {
+      case "visual":
+        html.classList.add("aa-page-visual");
+        break;
+      case "cognitive":
+        html.classList.add("aa-page-cognitive");
+        break;
+      case "motor":
+        html.classList.add("aa-page-motor");
+        break;
+      default:
+        break;
+    }
+    if (profile.preferences.high_contrast) {
+      html.classList.add("aa-page-high-contrast");
+    }
+  }
+
+  function injectPanel(profile) {
+    if (document.getElementById("aa-root") || document.getElementById("aa-toggle-tab")) {
+      return;
+    }
+
+    const toggle = document.createElement("button");
+    toggle.id = "aa-toggle-tab";
+    toggle.className = "aa-toggle-tab";
+    toggle.type = "button";
+    toggle.textContent = "Accessibility Assistant";
+    document.documentElement.appendChild(toggle);
+
+    const root = document.createElement("div");
+    root.id = "aa-root";
+    root.className = "aa-root";
+    document.documentElement.appendChild(root);
+
+    const panel = document.createElement("div");
+    panel.className = "aa-panel";
+    panel.setAttribute("role", "dialog");
+    panel.setAttribute("aria-label", "AI accessibility assistant");
+
+    panel.innerHTML = `
+      <div class="aa-header">
+        <div>
+          <div class="aa-header-title">Adaptive Accessibility</div>
+          <div class="aa-header-subtitle">AI assistant for this page</div>
+        </div>
+        <button type="button" class="aa-close-btn" aria-label="Close accessibility panel">✕</button>
+      </div>
+
+      <div class="aa-section" id="aa-accessibility-selector">
+        <div class="aa-section-title">Accessibility Mode</div>
+        <label class="aa-label" for="aa-impairment-type">Impairment type</label>
+        <select id="aa-impairment-type" class="aa-select">
+          <option value="none">None / default</option>
+          <option value="visual">Visual impairment</option>
+          <option value="cognitive">Cognitive impairment</option>
+          <option value="motor">Motor impairment</option>
+        </select>
+        <div class="aa-checkbox-row">
+          <label><input type="checkbox" id="aa-pref-voice-output" /> Prefer voice output</label>
+          <label><input type="checkbox" id="aa-pref-high-contrast" /> High contrast panel</label>
+        </div>
+        <div class="aa-row" style="margin-top:4px;">
+          <button type="button" id="aa-save-profile-btn" class="aa-btn aa-btn-primary">Save profile</button>
+        </div>
+      </div>
+
+      <div class="aa-section" id="aa-simplified-section">
+        <div class="aa-section-title">Simplified View</div>
+        <div id="aa-simplified-view" class="aa-simplified-view">
+          Click "Simplify Page" to see a simpler version of this page here.
+        </div>
+        <div class="aa-row">
+          <button type="button" id="aa-simplify-page-btn" class="aa-btn aa-btn-primary">Simplify Page</button>
+          <button type="button" id="aa-explain-page-btn" class="aa-btn aa-btn-secondary">Explain Page</button>
+        </div>
+      </div>
+
+      <div class="aa-section" id="aa-chat-section">
+        <div class="aa-section-title">Accessibility Assistant Chat</div>
+        <div id="aa-chat-log" class="aa-chat-log" aria-live="polite"></div>
+        <label class="aa-label" for="aa-chat-input">Ask a question</label>
+        <textarea id="aa-chat-input" class="aa-textarea" placeholder="Ask things like: What does this page do? How can I use voice controls?"></textarea>
+        <div class="aa-row" style="justify-content:flex-end; margin-top:4px;">
+          <button type="button" id="aa-chat-send-btn" class="aa-btn aa-btn-primary">Send</button>
+        </div>
+      </div>
+
+      <div class="aa-section" id="aa-voice-section">
+        <div class="aa-section-title">Voice Control</div>
+        <div class="aa-label">
+          Say commands like <strong>"Simplify the page"</strong> or <strong>"Explain this page"</strong>.
+        </div>
+        <div class="aa-row" style="margin-top:4px;">
+          <button type="button" id="aa-voice-toggle-btn" class="aa-btn aa-btn-primary">Start Voice Input</button>
+        </div>
+        <div id="aa-voice-status" class="aa-voice-status" aria-live="polite">Voice idle.</div>
+      </div>
+    `;
+
+    root.appendChild(panel);
+
+    const profileRef = { current: profile };
+    applyAdaptiveClasses(root, profileRef.current);
+
+    // Wire up controls
+    const impairmentSelect = panel.querySelector("#aa-impairment-type");
+    const voicePref = panel.querySelector("#aa-pref-voice-output");
+    const hcPref = panel.querySelector("#aa-pref-high-contrast");
+    const saveProfileBtn = panel.querySelector("#aa-save-profile-btn");
+    const simplifiedView = panel.querySelector("#aa-simplified-view");
+    const simplifyBtn = panel.querySelector("#aa-simplify-page-btn");
+    const explainBtn = panel.querySelector("#aa-explain-page-btn");
+    const chatLog = panel.querySelector("#aa-chat-log");
+    const chatInput = panel.querySelector("#aa-chat-input");
+    const chatSendBtn = panel.querySelector("#aa-chat-send-btn");
+    const voiceToggleBtn = panel.querySelector("#aa-voice-toggle-btn");
+    const voiceStatusEl = panel.querySelector("#aa-voice-status");
+    const closeBtn = panel.querySelector(".aa-close-btn");
+
+    // Sync form with profile
+    if (impairmentSelect) impairmentSelect.value = profile.impairment_type || "none";
+    if (voicePref) voicePref.checked = !!profile.preferences.voice_output;
+    if (hcPref) hcPref.checked = !!profile.preferences.high_contrast;
+
+    function appendChatMessage(role, text) {
+      if (!chatLog) return;
+      const div = document.createElement("div");
+      div.className =
+        "aa-chat-message " +
+        (role === "user" ? "aa-chat-message-user" : "aa-chat-message-assistant");
+      const roleSpan = document.createElement("span");
+      roleSpan.className = "aa-chat-role";
+      roleSpan.textContent = role === "user" ? "You:" : "Assistant:";
+      const textSpan = document.createElement("span");
+      textSpan.textContent = text;
+      div.appendChild(roleSpan);
+      div.appendChild(textSpan);
+      chatLog.appendChild(div);
+      chatLog.scrollTop = chatLog.scrollHeight;
+    }
+
+    const voiceController = createVoiceController(
+      profileRef,
+      async (transcript) => {
+        if (voiceStatusEl) voiceStatusEl.textContent = `Heard: "${transcript}"`;
+        appendChatMessage("user", `[Voice] ${transcript}`);
+        try {
+          const result = await apiRequest("/api/voice-command", {
+            transcript,
+            profile_id: profileRef.current.profile_id,
+          });
+          const responseText =
+            result.response_text || "I processed your voice command.";
+          appendChatMessage("assistant", responseText);
+          voiceController.speak(responseText);
+          if (simplifiedView) {
+            simplifiedView.classList.add("aa-highlight");
+            setTimeout(() => simplifiedView.classList.remove("aa-highlight"), 1200);
+          }
+          if (result.action === "simplify_page" && simplifyBtn) {
+            simplifyBtn.click();
+          } else if (result.action === "explain_page" && explainBtn) {
+            explainBtn.click();
+          } else if (result.action === "increase_font") {
+            document.documentElement.style.fontSize = "110%";
+          } else if (result.action === "decrease_font") {
+            document.documentElement.style.fontSize = "100%";
+          }
+        } catch (err) {
+          appendChatMessage(
+            "assistant",
+            "I could not process your voice command. Please check that the backend server is running."
+          );
+        }
+      },
+      (msg) => {
+        if (voiceStatusEl) voiceStatusEl.textContent = msg;
+        if (voiceToggleBtn) {
+          voiceToggleBtn.textContent = msg.startsWith("Listening")
+            ? "Stop Voice Input"
+            : "Start Voice Input";
+        }
+      }
+    );
+
+    if (!voiceController.recognition && voiceStatusEl && voiceToggleBtn) {
+      voiceStatusEl.textContent =
+        "Speech recognition is not supported in this browser. Try Chrome on desktop for the full demo.";
+      voiceToggleBtn.disabled = true;
+    }
+
+    if (saveProfileBtn) {
+      saveProfileBtn.addEventListener("click", async () => {
+        const updated = {
+          ...profileRef.current,
+          impairment_type: impairmentSelect ? impairmentSelect.value : "none",
+          preferences: {
+            ...profileRef.current.preferences,
+            voice_output: !!(voicePref && voicePref.checked),
+            high_contrast: !!(hcPref && hcPref.checked),
+          },
+        };
+        profileRef.current = updated;
+        saveProfile(updated);
+        applyAdaptiveClasses(root, updated);
+        await syncProfileWithBackend(updated);
+      });
+    }
+
+    if (simplifyBtn && simplifiedView) {
+      simplifyBtn.addEventListener("click", async () => {
+        simplifyBtn.disabled = true;
+        simplifyBtn.textContent = "Simplifying...";
+        simplifiedView.textContent = "Simplifying this page...";
+        simplifiedView.classList.add("aa-highlight");
+        try {
+          const summary = getPageSummary();
+          const data = await apiRequest("/api/simplify", {
+            text: summary,
+            profile_id: profileRef.current.profile_id,
+          });
+          simplifiedView.textContent = data.simplified_text;
+          voiceController.speak(data.simplified_text);
+        } catch (err) {
+          simplifiedView.textContent =
+            "Unable to simplify the page right now. Please check that the backend server is running.";
+          // Visually simplify the page layout while this view is active
+          document.documentElement.classList.add("aa-page-simplified");
+        } finally {
+          simplifyBtn.disabled = false;
+          simplifyBtn.textContent = "Simplify Page";
+          setTimeout(() => simplifiedView.classList.remove("aa-highlight"), 1200);
+        }
+      });
+    }
+
+    if (explainBtn && simplifiedView) {
+      explainBtn.addEventListener("click", async () => {
+        explainBtn.disabled = true;
+        explainBtn.textContent = "Explaining...";
+        simplifiedView.textContent = "Explaining what this page does...";
+        simplifiedView.classList.add("aa-highlight");
+        try {
+          const data = await apiRequest("/api/explain", {
+            page_title: document.title || "",
+            page_summary: getPageSummary(),
+            profile_id: profileRef.current.profile_id,
+          });
+          simplifiedView.textContent = data.explanation;
+          voiceController.speak(data.explanation);
+        } catch (err) {
+          simplifiedView.textContent =
+            "Unable to explain the page right now. Please check that the backend server is running.";
+          document.documentElement.classList.add("aa-page-simplified");
+        } finally {
+          explainBtn.disabled = false;
+          explainBtn.textContent = "Explain Page";
+          setTimeout(() => simplifiedView.classList.remove("aa-highlight"), 1200);
+        }
+      });
+    }
+
+    if (chatSendBtn && chatInput) {
+      async function sendChat() {
+        const text = chatInput.value.trim();
+        if (!text) return;
+        appendChatMessage("user", text);
+        chatInput.value = "";
+        chatSendBtn.disabled = true;
+        chatSendBtn.textContent = "Sending...";
+        try {
+          const data = await apiRequest("/api/chat", {
+            message: text,
+            profile_id: profileRef.current.profile_id,
+            context: {
+              page_title: document.title || "",
+              page_summary: getPageSummary(),
+            },
+          });
+          appendChatMessage("assistant", data.reply);
+          voiceController.speak(data.reply);
+        } catch (err) {
+          appendChatMessage(
+            "assistant",
+            "I could not reach the accessibility assistant. Please check that the backend server is running."
+          );
+        } finally {
+          chatSendBtn.disabled = false;
+          chatSendBtn.textContent = "Send";
+        }
+      }
+
+      chatSendBtn.addEventListener("click", sendChat);
+      chatInput.addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && (e.metaKey || e.ctrlKey)) {
+          e.preventDefault();
+          sendChat();
+        }
+      });
+    }
+
+    if (voiceToggleBtn) {
+      voiceToggleBtn.addEventListener("click", () => {
+        voiceController.startListening();
+      });
+    }
+
+    if (closeBtn) {
+      closeBtn.addEventListener("click", () => {
+        root.remove();
+        toggle.remove();
+      });
+    }
+
+    toggle.addEventListener("click", () => {
+      const isHidden = root.style.display === "none";
+      root.style.display = isHidden ? "block" : "none";
+      toggle.textContent = isHidden ? "Accessibility Assistant" : "Show Accessibility Assistant";
+    });
+  }
+
+  // Initialize on this page
+  loadProfile().then((profile) => {
+    injectPanel(profile);
+    syncProfileWithBackend(profile);
+  });
+})();
+
