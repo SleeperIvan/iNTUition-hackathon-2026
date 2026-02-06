@@ -316,3 +316,7 @@ html.aa-page-simplified [role="main"] {
   border-radius: 8px !important;
 }
 
+.aa-screen-reader-status {
+  padding: 4px 0;
+  font-weight: 500;
+}

@@ -34,7 +34,7 @@ The stack is:
 1. Create and activate a virtual environment (optional but recommended):
 
    ```bash
-   cd "c:\Users\jarre\Documents\school\techfest\New folder\iNTUition-hackathon\backend"
+   cd backend
    python -m venv .venv
    .venv\Scripts\activate
    ```
@@ -76,7 +76,7 @@ APIs to work you should serve it via a local static server.
 From the project root:
 
 ```bash
-cd "c:\Users\jarre\Documents\school\techfest\New folder\iNTUition-hackathon\frontend"
+cd frontend
 python -m http.server 5173
 ```
 
@@ -88,6 +88,18 @@ Alternatively, any static HTTP server (VS Code Live Server, `npx serve`, etc.)
 will work.
 
 ---
+
+## Run as browser extension
+
+To use the app with any website, it must be used as a browser extension.
+
+Follow these steps to run it as a browser extension (Chrome):
+
+1. Open extensions tab
+2. Enable developer mode
+3. Load unpacked and choose the root directory of the app
+
+Use the keyboard shortcut Alt+A to access the accessibility panel.
 
 ## Demo scenarios
 

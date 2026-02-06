@@ -1,7 +1,7 @@
 import os
 from typing import Dict, Any, Optional
 
-from .models import UserProfile
+from models import UserProfile
 
 try:
     import openai  # type: ignore

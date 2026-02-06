@@ -206,6 +206,204 @@
     }
   }
 
+  // Enhanced screen reader for comprehensive webpage navigation
+  function createScreenReaderController(profileRef, voiceController) {
+    const focusedElements = new WeakSet();
+    const SKIP_TAGS = ["SCRIPT", "STYLE", "NOSCRIPT", "META", "LINK"];
+
+    function getAccessibleName(element) {
+      // 1. Check for aria-label
+      const ariaLabel = element.getAttribute("aria-label");
+      if (ariaLabel) return ariaLabel;
+
+      // 2. Check for aria-labelledby
+      const ariaLabelledby = element.getAttribute("aria-labelledby");
+      if (ariaLabelledby) {
+        const labelIds = ariaLabelledby.split(" ");
+        const labels = labelIds
+          .map((id) => document.getElementById(id)?.innerText)
+          .filter(Boolean);
+        if (labels.length) return labels.join(" ");
+      }
+
+      // 3. Check for associated labels (form elements)
+      if (element.tagName === "INPUT" && element.id) {
+        const label = document.querySelector(`label[for="${element.id}"]`);
+        if (label) return label.innerText;
+      }
+
+      // 4. Get alt text for images
+      if (element.tagName === "IMG") {
+        const alt = element.getAttribute("alt");
+        if (alt) return alt;
+      }
+
+      // 5. Check for title attribute
+      const title = element.getAttribute("title");
+      if (title) return title;
+
+      // 6. Get text content for text nodes
+      const text = element.innerText;
+      if (text && text.trim().length > 0 && text.trim().length < 300) {
+        return text.trim();
+      }
+
+      return null;
+    }
+
+    function getElementType(element) {
+      const tag = element.tagName.toLowerCase();
+      const role = element.getAttribute("role");
+
+      if (role) return role;
+      if (tag === "h1") return "heading 1";
+      if (tag === "h2") return "heading 2";
+      if (tag === "h3") return "heading 3";
+      if (tag === "h4") return "heading 4";
+      if (tag === "h5") return "heading 5";
+      if (tag === "h6") return "heading 6";
+      if (tag === "button") return "button";
+      if (tag === "a") return "link";
+      if (tag === "input") {
+        const type = element.getAttribute("type") || "text";
+        return `${type} input`;
+      }
+      if (tag === "textarea") return "text area";
+      if (tag === "select") return "dropdown";
+      if (tag === "form") return "form";
+      if (tag === "nav") return "navigation";
+      if (tag === "section") return "section";
+      if (tag === "article") return "article";
+      if (tag === "main") return "main content";
+      if (tag === "header") return "header";
+      if (tag === "footer") return "footer";
+      if (tag === "img") return "image";
+      if (tag === "video") return "video";
+      if (tag === "audio") return "audio";
+
+      return null;
+    }
+
+    function shouldIncludeInFullRead(element) {
+      // Skip extension's own panel
+      if (element.closest("#aa-root")) return false;
+
+      // Skip script, style, etc.
+      if (SKIP_TAGS.includes(element.tagName)) return false;
+
+      // Skip hidden elements
+      if (element.hidden || element.style?.display === "none") return false;
+
+      // Check if element or parent has visibility hidden
+      const style = window.getComputedStyle(element);
+      if (style.visibility === "hidden" || style.display === "none") return false;
+
+      // Include skip links even if visually hidden
+      if (element.classList.contains("skip") || element.textContent?.match(/skip/i)) {
+        return true;
+      }
+
+      // Include interactive and semantic elements
+      const interactiveSelectors = [
+        "button",
+        "a",
+        "input[type='button']",
+        "input[type='submit']",
+        "input[type='reset']",
+        "input[type='text']",
+        "input[type='password']",
+        "input[type='email']",
+        "input[type='number']",
+        "input[type='checkbox']",
+        "input[type='radio']",
+        "textarea",
+        "select",
+        "h1",
+        "h2",
+        "h3",
+        "h4",
+        "h5",
+        "h6",
+        "nav",
+        "main",
+        "article",
+        "section",
+        "img[alt]",
+        "video",
+        "audio",
+        "[role='button']",
+        "[role='link']",
+        "[role='heading']",
+        "[role='menuitem']",
+      ];
+
+      return interactiveSelectors.some((selector) => element.matches(selector));
+    }
+
+    function getFullElementDescription(element) {
+      const name = getAccessibleName(element);
+      const type = getElementType(element);
+
+      let description = "";
+      if (type) description += type;
+      if (name) description += (description ? ": " : "") + name;
+
+      // Add special info for images/videos/audio
+      if (element.tagName === "IMG") {
+        const src = element.getAttribute("src");
+        if (!name && src) description += ` (Image: ${src})`;
+      } else if (element.tagName === "VIDEO") {
+        const src = element.querySelector("source")?.getAttribute("src") || element.getAttribute("src");
+        if (src) description += ` (Video: ${src})`;
+      } else if (element.tagName === "AUDIO") {
+        const src = element.querySelector("source")?.getAttribute("src") || element.getAttribute("src");
+        if (src) description += ` (Audio: ${src})`;
+      }
+
+      return description;
+    }
+
+    function handleFocus(event) {
+      const profile = profileRef.current;
+      if (!profile.preferences.voice_output && profile.impairment_type !== "visual") {
+        return;
+      }
+
+      const element = event.target;
+
+      // Check if element should be read (including panel elements)
+      const shouldRead = shouldIncludeInFullRead(element) || element.closest("#aa-root");
+
+      if (shouldRead) {
+        focusedElements.add(element);
+        const description = getFullElementDescription(element);
+
+        if (description && description.trim().length > 0) {
+          voiceController.speak(description);
+        }
+      }
+    }
+
+
+
+    function enableScreenReader() {
+      document.addEventListener("focus", handleFocus, true);
+    }
+
+    function disableScreenReader() {
+      document.removeEventListener("focus", handleFocus, true);
+    }
+
+    return {
+      enable: enableScreenReader,
+      disable: disableScreenReader,
+      isEnabled: () => {
+        const profile = profileRef.current;
+        return profile.preferences.voice_output || profile.impairment_type === "visual";
+      },
+    };
+  }
+
   function injectPanel(profile) {
     if (document.getElementById("aa-root") || document.getElementById("aa-toggle-tab")) {
       return;
@@ -215,7 +413,8 @@
     toggle.id = "aa-toggle-tab";
     toggle.className = "aa-toggle-tab";
     toggle.type = "button";
-    toggle.textContent = "Accessibility Assistant";
+    toggle.textContent = "Accessibility Assistant (Alt+A)";
+    toggle.setAttribute("aria-label", "Open accessibility assistant panel, Alt+A");
     document.documentElement.appendChild(toggle);
 
     const root = document.createElement("div");
@@ -232,7 +431,7 @@
       <div class="aa-header">
         <div>
           <div class="aa-header-title">Adaptive Accessibility</div>
-          <div class="aa-header-subtitle">AI assistant for this page</div>
+          <div class=\"aa-header-subtitle\">AI assistant for this page • Press Alt+A to toggle</div>
         </div>
         <button type="button" class="aa-close-btn" aria-label="Close accessibility panel">✕</button>
       </div>
@@ -250,6 +449,7 @@
           <label><input type="checkbox" id="aa-pref-voice-output" /> Prefer voice output</label>
           <label><input type="checkbox" id="aa-pref-high-contrast" /> High contrast panel</label>
         </div>
+        <div id="aa-screen-reader-status" class="aa-screen-reader-status" style="margin-top: 6px; font-size: 11px; color: #22c55e;"></div>
         <div class="aa-row" style="margin-top:4px;">
           <button type="button" id="aa-save-profile-btn" class="aa-btn aa-btn-primary">Save profile</button>
         </div>
@@ -306,6 +506,7 @@
     const chatSendBtn = panel.querySelector("#aa-chat-send-btn");
     const voiceToggleBtn = panel.querySelector("#aa-voice-toggle-btn");
     const voiceStatusEl = panel.querySelector("#aa-voice-status");
+    const screenReaderStatusEl = panel.querySelector("#aa-screen-reader-status");
     const closeBtn = panel.querySelector(".aa-close-btn");
 
     // Sync form with profile
@@ -374,6 +575,12 @@
       }
     );
 
+    // Initialize screen reader controller
+    const screenReaderController = createScreenReaderController(profileRef, voiceController);
+    if (screenReaderController.isEnabled()) {
+      screenReaderController.enable();
+    }
+
     if (!voiceController.recognition && voiceStatusEl && voiceToggleBtn) {
       voiceStatusEl.textContent =
         "Speech recognition is not supported in this browser. Try Chrome on desktop for the full demo.";
@@ -394,8 +601,31 @@
         profileRef.current = updated;
         saveProfile(updated);
         applyAdaptiveClasses(root, updated);
+        
+        // Update screen reader based on new preferences
+        if (screenReaderController.isEnabled()) {
+          screenReaderController.enable();
+          if (screenReaderStatusEl) {
+            screenReaderStatusEl.textContent = "✓ Screen reader enabled";
+          }
+        } else {
+          screenReaderController.disable();
+          if (screenReaderStatusEl) {
+            screenReaderStatusEl.textContent = "Screen reader disabled";
+          }
+        }
+        
         await syncProfileWithBackend(updated);
       });
+      
+      // Update screen reader status display on load
+      if (screenReaderStatusEl) {
+        if (screenReaderController.isEnabled()) {
+          screenReaderStatusEl.textContent = "✓ Screen reader enabled";
+        } else {
+          screenReaderStatusEl.textContent = "Screen reader disabled";
+        }
+      }
     }
 
     if (simplifyBtn && simplifiedView) {
@@ -507,8 +737,37 @@
       const isHidden = root.style.display === "none";
       root.style.display = isHidden ? "block" : "none";
       toggle.textContent = isHidden ? "Accessibility Assistant" : "Show Accessibility Assistant";
+      if (!isHidden) {
+        // Focus on first interactive element in panel when opening
+        const firstFocusable = panel.querySelector("button, input, select, textarea");
+        if (firstFocusable) {
+          firstFocusable.focus();
+        }
+      }
     });
   }
+
+  // Setup keyboard shortcut for accessibility panel (Alt+A)
+  document.addEventListener("keydown", (e) => {
+    if (e.altKey && e.key.toLowerCase() === "a") {
+      e.preventDefault();
+      const root = document.getElementById("aa-root");
+      const toggle = document.getElementById("aa-toggle-tab");
+      if (root && toggle) {
+        const isHidden = root.style.display === "none";
+        root.style.display = isHidden ? "block" : "none";
+        toggle.textContent = isHidden ? "Accessibility Assistant" : "Show Accessibility Assistant";
+        if (!isHidden) {
+          // Focus on first interactive element in panel
+          const panel = root.querySelector(".aa-panel");
+          const firstFocusable = panel?.querySelector("button, input, select, textarea");
+          if (firstFocusable) {
+            firstFocusable.focus();
+          }
+        }
+      }
+    }
+  });
 
   // Initialize on this page
   loadProfile().then((profile) => {
