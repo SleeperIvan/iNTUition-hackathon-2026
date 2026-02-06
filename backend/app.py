@@ -2,13 +2,13 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 from typing import Optional, Dict, Any, List
-from .ai_service import (
+from ai_service import (
     simplify_text_for_profile,
     explain_page_for_profile,
     handle_voice_command_for_profile,
     chat_with_profile,
 )
-from .models import UserProfile
+from models import UserProfile
 
 import logging
 
@@ -146,7 +146,7 @@ async def chat(req: ChatRequest):
 
 if __name__ == "__main__":
     import uvicorn
-
+    
     logger.info("Starting backend server on 0.0.0.0:8000")
-    uvicorn.run("backend.app:app", host="0.0.0.0", port=8000, reload=True)
+    uvicorn.run("app:app", host="0.0.0.0", port=8000, reload=True)
 

@@ -34,7 +34,7 @@ The stack is:
 1. Create and activate a virtual environment (optional but recommended):
 
    ```bash
-   cd "c:\Users\jarre\Documents\school\techfest\New folder\iNTUition-hackathon\backend"
+   cd backend
    python -m venv .venv
    .venv\Scripts\activate
    ```
@@ -76,7 +76,7 @@ APIs to work you should serve it via a local static server.
 From the project root:
 
 ```bash
-cd "c:\Users\jarre\Documents\school\techfest\New folder\iNTUition-hackathon\frontend"
+cd frontend
 python -m http.server 5173
 ```
 
@@ -91,9 +91,21 @@ will work.
 
 ## Demo scenarios
 
+For full functionality, use with Google Chrome.
+
+- **Start up**
+  1. Open extendsions tab
+  2. Enable developer mode
+  3. Load unpacked and choose the root directory of the app as source
+  4. Open any website to use the extension
+
+- **Keyboard Shortcut**
+  - Use Alt+A to open and close the "Accessibility Mode" card, which also enables tabbing inside the card
+
 - **Visual impairment mode**
   - In the "Accessibility Mode" card, choose **Visual impairment**, enable
     **Prefer voice output**, and click **Save profile**.
+    - This enables screen reading when tabbing through the webpage.
   - The UI switches to larger fonts and high-emphasis styling; when you click
     **Simplify Page** or chat with the assistant, the response is read aloud.
 
@@ -130,7 +142,3 @@ will work.
   - In the chat area, type "What does this page do?" and click **Send**.
   - The backend returns a clear explanation based on the current profile and
     page context; in visual mode, it is also spoken aloud.
-
-This setup is designed for rapid hackathon demos: start the backend, start a
-static server for `frontend/`, open the page, select a profile, and walk
-through the scenarios above.
