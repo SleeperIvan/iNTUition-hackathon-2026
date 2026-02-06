@@ -89,23 +89,23 @@ will work.
 
 ---
 
-## Run as browser extension
-
-To use the app with any website, it must be used as a browser extension.
-
-Follow these steps to run it as a browser extension (Chrome):
-
-1. Open extensions tab
-2. Enable developer mode
-3. Load unpacked and choose the root directory of the app
-
-Use the keyboard shortcut Alt+A to open and close accessibility panel. Use the tab and shift-tab to navigate through the page as a visually impaired person.
-
 ## Demo scenarios
+
+For full functionality, use with Google Chrome.
+
+- **Start up**
+  1. Open extendsions tab
+  2. Enable developer mode
+  3. Load unpacked and choose the root directory of the app as source
+  4. Open any website to use the extension
+
+- **Keyboard Shortcut**
+  - Use Alt+A to open and close the "Accessibility Mode" card, which also enables tabbing inside the card
 
 - **Visual impairment mode**
   - In the "Accessibility Mode" card, choose **Visual impairment**, enable
     **Prefer voice output**, and click **Save profile**.
+    - This enables screen reading when tabbing through the webpage.
   - The UI switches to larger fonts and high-emphasis styling; when you click
     **Simplify Page** or chat with the assistant, the response is read aloud.
 
@@ -142,7 +142,3 @@ Use the keyboard shortcut Alt+A to open and close accessibility panel. Use the t
   - In the chat area, type "What does this page do?" and click **Send**.
   - The backend returns a clear explanation based on the current profile and
     page context; in visual mode, it is also spoken aloud.
-
-This setup is designed for rapid hackathon demos: start the backend, start a
-static server for `frontend/`, open the page, select a profile, and walk
-through the scenarios above.
