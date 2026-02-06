@@ -96,7 +96,7 @@ For full functionality, use with Google Chrome.
 - **Start up**
   1. Open extendsions tab
   2. Enable developer mode
-  3. Load unpacked and choose the root directory of the app as source
+  3. Load unpacked and choose the extensions directory of the app as source
   4. Open any website to use the extension
 
 - **Keyboard Shortcut**
