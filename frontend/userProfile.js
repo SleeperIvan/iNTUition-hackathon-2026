@@ -18,8 +18,12 @@ export function getDefaultProfile() {
 export function loadProfile() {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return getDefaultProfile();
+    if (!raw) {
+      console.debug("userProfile.loadProfile: no data, using default");
+      return getDefaultProfile();
+    }
     const parsed = JSON.parse(raw);
+    console.debug("userProfile.loadProfile: loaded", parsed);
     return {
       ...getDefaultProfile(),
       ...parsed,
@@ -28,12 +32,14 @@ export function loadProfile() {
         ...(parsed.preferences || {}),
       },
     };
-  } catch {
+  } catch (err) {
+    console.error("userProfile.loadProfile failed", err);
     return getDefaultProfile();
   }
 }
 
 export function saveProfile(profile) {
+  console.debug("userProfile.saveProfile", profile.profile_id);
   window.localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
 }
 
@@ -54,6 +60,7 @@ export function updateProfileFromForm(profile) {
     },
   };
 
+  console.debug("updateProfileFromForm result", updated.profile_id, updated.impairment_type);
   saveProfile(updated);
   return updated;
 }

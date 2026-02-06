@@ -4,6 +4,7 @@
 import { loadProfile } from "./userProfile.js";
 
 export function applyAdaptiveStyles(profile) {
+  console.debug("applyAdaptiveStyles", profile);
   const body = document.body;
   body.classList.remove("mode-visual", "mode-cognitive", "mode-motor", "high-contrast");
 

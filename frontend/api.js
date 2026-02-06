@@ -6,6 +6,7 @@ import { loadProfile, saveProfile } from "./userProfile.js";
 const API_BASE = "http://localhost:8000";
 
 async function request(path, options = {}) {
+  console.debug("api.request", path, options);
   const res = await fetch(`${API_BASE}${path}`, {
     headers: {
       "Content-Type": "application/json",
@@ -14,18 +15,23 @@ async function request(path, options = {}) {
   });
   if (!res.ok) {
     const text = await res.text();
+    console.error("api.request error", path, res.status, text);
     throw new Error(`API error ${res.status}: ${text}`);
   }
-  return res.json();
+  const data = await res.json();
+  console.debug("api.request response", path, data);
+  return data;
 }
 
 export async function syncProfileWithBackend() {
   const profile = loadProfile();
+  console.debug("syncProfileWithBackend", profile.profile_id);
   const body = JSON.stringify(profile);
   const saved = await request("/api/profile", {
     method: "POST",
     body,
   });
+  console.debug("syncProfileWithBackend: saved", saved);
   // Ensure client and server are in sync
   saveProfile(saved);
   return saved;
