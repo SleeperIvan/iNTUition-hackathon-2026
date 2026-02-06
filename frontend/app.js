@@ -16,10 +16,13 @@ import {
   sendChatMessage,
 } from "./api.js";
 
+console.debug("frontend.app initializing");
+
 let currentProfile = null;
 let voiceController = null;
 
 function initProfile() {
+  console.debug("initProfile: loading current profile");
   currentProfile = initAdaptiveFromStorage();
   syncFormWithProfile(currentProfile);
   // Best-effort sync with backend; if backend is off, UI still works.
@@ -58,12 +61,15 @@ function initSimplifyAndExplain() {
       simplifyBtn.textContent = "Simplifying...";
       try {
         const summary = getPageSummary();
+        console.debug("frontend.simplify: summary length", summary.length);
         const simplified = await simplifyPageText(summary);
+        console.debug("frontend.simplify result", simplified);
         simplifiedContentEl.textContent = simplified;
         if (voiceController) {
           voiceController.speak(simplified);
         }
       } catch (err) {
+        console.error("frontend.simplify failed", err);
         simplifiedContentEl.textContent =
           "Unable to simplify the page right now. Please check that the backend server is running.";
       } finally {
@@ -128,15 +134,18 @@ function initChat() {
     sendBtn.disabled = true;
     sendBtn.textContent = "Sending...";
     try {
+      console.debug("frontend.chat sending", message);
       const reply = await sendChatMessage(message, {
         page_title: document.title,
         page_summary: getPageSummary(),
       });
+      console.debug("frontend.chat reply", reply);
       appendChatMessage("assistant", reply);
       if (voiceController) {
         voiceController.speak(reply);
       }
     } catch (err) {
+      console.error("frontend.chat failed", err);
       appendChatMessage(
         "assistant",
         "I could not reach the accessibility assistant. Please check that the backend server is running."

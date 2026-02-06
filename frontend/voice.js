@@ -20,16 +20,19 @@ export class VoiceController {
 
       this.recognition.onstart = () => {
         this.isListening = true;
+        console.debug("VoiceController: recognition started");
         this.onStatusChange("Listening...");
       };
 
       this.recognition.onend = () => {
         this.isListening = false;
+        console.debug("VoiceController: recognition ended");
         this.onStatusChange("Voice idle.");
       };
 
       this.recognition.onerror = (e) => {
         this.isListening = false;
+        console.error("VoiceController error", e);
         this.onStatusChange(`Voice error: ${e.error}`);
       };
 
@@ -37,6 +40,7 @@ export class VoiceController {
         const transcript = Array.from(event.results)
           .map((r) => r[0].transcript)
           .join(" ");
+        console.debug("VoiceController transcript", transcript);
         this.onTranscript(transcript);
       };
     }
@@ -63,6 +67,7 @@ export class VoiceController {
   }
 
   speak(text) {
+    console.debug("VoiceController.speak", { length: text.length });
     const profile = loadProfile();
     if (!this.supportsTTS()) return;
     if (!profile.preferences.voice_output && profile.impairment_type !== "visual") {

@@ -1,6 +1,7 @@
 (function () {
   const API_BASE = "http://localhost:8000";
   const STORAGE_KEY = "aa_profile_v1";
+  console.debug("contentScript: initializing", { API_BASE, STORAGE_KEY });
 
   function getDefaultProfile() {
     return {
@@ -20,6 +21,7 @@
         if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.sync) {
           chrome.storage.sync.get([STORAGE_KEY], (data) => {
             const stored = data && data[STORAGE_KEY];
+            console.debug("contentScript.loadProfile: chrome storage returned", { stored });
             resolve(stored || getDefaultProfile());
           });
         } else {
@@ -47,17 +49,20 @@
 
   function saveProfile(profile) {
     try {
+      console.debug("contentScript.saveProfile", profile.profile_id);
       if (typeof chrome !== "undefined" && chrome.storage && chrome.storage.sync) {
         chrome.storage.sync.set({ [STORAGE_KEY]: profile });
       } else {
         window.localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
       }
-    } catch {
+    } catch (err) {
+      console.error("contentScript.saveProfile failed", err);
       // ignore
     }
   }
 
   async function apiRequest(path, body) {
+    console.debug("contentScript.apiRequest", path, body);
     const res = await fetch(`${API_BASE}${path}`, {
       method: "POST",
       headers: {
@@ -67,9 +72,12 @@
     });
     if (!res.ok) {
       const text = await res.text();
+      console.error("contentScript.apiRequest error", res.status, text);
       throw new Error(`API error ${res.status}: ${text}`);
     }
-    return res.json();
+    const data = await res.json();
+    console.debug("contentScript.apiRequest response", path, data);
+    return data;
   }
 
   async function syncProfileWithBackend(profile) {
@@ -131,20 +139,24 @@
 
       rec.onstart = () => {
         controller.isListening = true;
+        console.debug("Voice recognition started");
         onStatusChange("Listening...");
       };
       rec.onend = () => {
         controller.isListening = false;
+        console.debug("Voice recognition ended");
         onStatusChange("Voice idle.");
       };
       rec.onerror = (e) => {
         controller.isListening = false;
+        console.error("Voice recognition error", e);
         onStatusChange(`Voice error: ${e.error}`);
       };
       rec.onresult = (event) => {
         const transcript = Array.from(event.results)
           .map((r) => r[0].transcript)
           .join(" ");
+        console.debug("Voice transcript received", transcript);
         onTranscript(transcript);
       };
 
@@ -155,6 +167,7 @@
   }
 
   function applyAdaptiveClasses(rootEl, profile) {
+    console.debug("applyAdaptiveClasses", profile.impairment_type, profile.preferences);
     // Adapt the assistant panel itself
     rootEl.classList.remove(
       "aa-mode-visual",
@@ -207,6 +220,7 @@
   }
 
   function injectPanel(profile) {
+    console.debug("injectPanel: profile", profile.profile_id);
     if (document.getElementById("aa-root") || document.getElementById("aa-toggle-tab")) {
       return;
     }
@@ -340,6 +354,7 @@
             transcript,
             profile_id: profileRef.current.profile_id,
           });
+          console.debug("voice-command result", result);
           const responseText =
             result.response_text || "I processed your voice command.";
           appendChatMessage("assistant", responseText);
@@ -358,6 +373,7 @@
             document.documentElement.style.fontSize = "100%";
           }
         } catch (err) {
+          console.error("voice command processing failed", err);
           appendChatMessage(
             "assistant",
             "I could not process your voice command. Please check that the backend server is running."
@@ -406,13 +422,16 @@
         simplifiedView.classList.add("aa-highlight");
         try {
           const summary = getPageSummary();
+          console.debug("simplify page: sending summary length", summary.length);
           const data = await apiRequest("/api/simplify", {
             text: summary,
             profile_id: profileRef.current.profile_id,
           });
+          console.debug("simplify result", data);
           simplifiedView.textContent = data.simplified_text;
           voiceController.speak(data.simplified_text);
         } catch (err) {
+          console.error("simplify page failed", err);
           simplifiedView.textContent =
             "Unable to simplify the page right now. Please check that the backend server is running.";
           // Visually simplify the page layout while this view is active
@@ -432,14 +451,18 @@
         simplifiedView.textContent = "Explaining what this page does...";
         simplifiedView.classList.add("aa-highlight");
         try {
+          const pageSummary = getPageSummary();
+          console.debug("explain page: sending summary length", pageSummary.length);
           const data = await apiRequest("/api/explain", {
             page_title: document.title || "",
-            page_summary: getPageSummary(),
+            page_summary: pageSummary,
             profile_id: profileRef.current.profile_id,
           });
+          console.debug("explain result", data);
           simplifiedView.textContent = data.explanation;
           voiceController.speak(data.explanation);
         } catch (err) {
+          console.error("explain page failed", err);
           simplifiedView.textContent =
             "Unable to explain the page right now. Please check that the backend server is running.";
           document.documentElement.classList.add("aa-page-simplified");
