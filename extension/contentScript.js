@@ -757,13 +757,10 @@
         const isHidden = root.style.display === "none";
         root.style.display = isHidden ? "block" : "none";
         toggle.textContent = isHidden ? "Accessibility Assistant" : "Show Accessibility Assistant";
-        if (!isHidden) {
-          // Focus on first interactive element in panel
-          const panel = root.querySelector(".aa-panel");
-          const firstFocusable = panel?.querySelector("button, input, select, textarea");
-          if (firstFocusable) {
-            firstFocusable.focus();
-          }
+        const panel = root.querySelector(".aa-panel");
+        const firstFocusable = panel?.querySelector("button, input, select, textarea");
+        if (firstFocusable) {
+          firstFocusable.focus();
         }
       }
     }

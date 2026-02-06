@@ -99,7 +99,7 @@ Follow these steps to run it as a browser extension (Chrome):
 2. Enable developer mode
 3. Load unpacked and choose the root directory of the app
 
-Use the keyboard shortcut Alt+A to access the accessibility panel.
+Use the keyboard shortcut Alt+A to open and close accessibility panel. Use the tab and shift-tab to navigate through the page as a visually impaired person.
 
 ## Demo scenarios
 
